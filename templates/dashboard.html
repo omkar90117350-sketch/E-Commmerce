@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — {{ workspace }} · CommerceIQ Lite{% endblock %}
+
+{% block topbar_title %}Analytics Dashboard{% endblock %}
+
+{% block topbar_actions %}
+<button class="btn btn-ghost" id="sampleBtn" onclick="loadSample()">Load Sample Data</button>
+<a class="btn btn-gold" href="/workspace/{{ workspace }}/upload">⬆ Upload CSV</a>
+{% endblock %}
+
+{% block content %}
+<!-- EMPTY STATE -->
+<div class="empty-state" id="emptyState" style="display:none">
+  <div class="empty-icon">📂</div>
+  <div class="empty-title">No sales data yet</div>
+  <div class="empty-desc">Upload your CSV to unlock analytics, predictions, and AI insights — or try the sample dataset.</div>
+  <div class="empty-actions">
+    <a class="btn btn-gold" href="/workspace/{{ workspace }}/upload">⬆ Upload CSV</a>
+    <button class="btn btn-outline" onclick="loadSample()">Try Sample Data</button>
+  </div>
+</div>
+
+<!-- DASHBOARD CONTENT -->
+<div id="dashContent" style="display:none">
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <!-- Row: Revenue Trend (large) + Category Pie -->
+  <div class="charts-3" id="row1">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">📈 Revenue Trend</span>
+        <span class="card-badge">Monthly</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap-lg"><canvas id="revenueChart"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🥧 Category Split</span>
+        <span class="card-badge">By Revenue</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap"><canvas id="categoryChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row: Top Products + Monthly Qty -->
+  <div class="charts-2" style="margin-bottom:1rem">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🏆 Top Products</span>
+        <span class="card-badge">By Revenue</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap"><canvas id="productsChart"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">📦 Monthly Volume</span>
+        <span class="card-badge">Units Sold</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap"><canvas id="qtyChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row: Regional Sales + Customer Growth -->
+  <div class="charts-2" style="margin-bottom:1rem">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🗺 Regional Revenue</span>
+        <span class="card-badge">Top 10</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap"><canvas id="regionalChart"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">👥 Customer Growth</span>
+        <span class="card-badge">Monthly Unique</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap"><canvas id="customerChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const WS = '{{ workspace }}';
+
+async function loadAnalytics() {
+  const res = await fetch(`/workspace/${WS}/api/analytics`);
+  const data = await res.json();
+  if (data.empty || data.error) {
+    document.getElementById('emptyState').style.display = 'flex';
+    return;
+  }
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('dashContent').style.display = '';
+  renderKPIs(data.kpi);
+  renderCharts(data);
+}
+
+function renderKPIs(k) {
+  document.getElementById('kpiGrid').innerHTML = `
+    <div class="kpi-card gold">
+      <div class="kpi-icon">💰</div>
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value">${k.total_revenue_fmt}</div>
+      <div class="kpi-sub">All time</div>
+    </div>
+    <div class="kpi-card teal">
+      <div class="kpi-icon">🛒</div>
+      <div class="kpi-label">Total Orders</div>
+      <div class="kpi-value">${k.total_orders.toLocaleString()}</div>
+      <div class="kpi-sub">Unique orders</div>
+    </div>
+    <div class="kpi-card rose">
+      <div class="kpi-icon">📊</div>
+      <div class="kpi-label">Avg Order Value</div>
+      <div class="kpi-value">${k.aov_fmt}</div>
+      <div class="kpi-sub">Per order</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-icon">👤</div>
+      <div class="kpi-label">Unique Customers</div>
+      <div class="kpi-value">${k.unique_customers.toLocaleString()}</div>
+      <div class="kpi-sub">Distinct IDs</div>
+    </div>`;
+}
+
+function renderCharts(d) {
+  const grid = { color: CHART_DEFAULTS.gridColor };
+  const tick = { color: CHART_DEFAULTS.tickColor, font: CHART_DEFAULTS.font };
+
+  // Revenue trend
+  mkChart('revenueChart', {
+    type: 'line',
+    data: {
+      labels: d.monthly_trend.map(r => r.month),
+      datasets: [{
+        label: 'Revenue',
+        data: d.monthly_trend.map(r => r.value),
+        borderColor: '#d4a843', backgroundColor: 'rgba(212,168,67,0.12)',
+        borderWidth: 2.5, fill: true, tension: 0.4,
+        pointBackgroundColor: '#d4a843', pointRadius: 4, pointHoverRadius: 7,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { grid, ticks: { ...tick } },
+        y: { grid, ticks: { ...tick, callback: v => '₹' + (v>=1000?`${(v/1000).toFixed(0)}K`:v) } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  // Category donut
+  mkChart('categoryChart', {
+    type: 'doughnut',
+    data: {
+      labels: d.category.map(r => r.label),
+      datasets: [{ data: d.category.map(r => r.value), backgroundColor: PALETTE, borderWidth: 0, hoverOffset: 8 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '64%',
+      plugins: { legend: { position: 'bottom', labels: { color: '#9ca3af', boxWidth: 10, font: { size: 10 } } } }
+    }
+  });
+
+  // Top products horizontal bar
+  mkChart('productsChart', {
+    type: 'bar',
+    data: {
+      labels: d.top_products.map(r => r.label.length > 16 ? r.label.slice(0,15)+'…' : r.label),
+      datasets: [{
+        data: d.top_products.map(r => r.value),
+        backgroundColor: PALETTE.map(c => c + 'cc'), borderRadius: 6, borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { grid: { display: false }, ticks: { ...tick } },
+        y: { grid, ticks: { ...tick, callback: v => '₹'+(v>=1000?`${(v/1000).toFixed(0)}K`:v) } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  // Monthly quantity
+  mkChart('qtyChart', {
+    type: 'bar',
+    data: {
+      labels: d.monthly_qty.map(r => r.month),
+      datasets: [{
+        label: 'Units', data: d.monthly_qty.map(r => r.value),
+        backgroundColor: 'rgba(20,184,166,0.7)', borderRadius: 5, borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { x: { grid: { display: false }, ticks: tick }, y: { grid, ticks: tick } },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  // Regional horizontal bar
+  mkChart('regionalChart', {
+    type: 'bar',
+    data: {
+      labels: d.regional.map(r => r.label),
+      datasets: [{
+        data: d.regional.map(r => r.value),
+        backgroundColor: 'rgba(244,63,94,0.7)', borderRadius: 5, borderSkipped: false
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { grid, ticks: { ...tick, callback: v => '₹'+(v>=1000?`${(v/1000).toFixed(0)}K`:v) } },
+        y: { grid: { display: false }, ticks: { ...tick, font: { size: 10 } } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  // Customer growth line
+  mkChart('customerChart', {
+    type: 'line',
+    data: {
+      labels: d.customer_growth.map(r => r.month),
+      datasets: [{
+        label: 'Customers', data: d.customer_growth.map(r => r.customers),
+        borderColor: '#8b5cf6', backgroundColor: 'rgba(139,92,246,0.1)',
+        borderWidth: 2.5, fill: true, tension: 0.4,
+        pointBackgroundColor: '#8b5cf6', pointRadius: 4, pointHoverRadius: 7,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { x: { grid, ticks: tick }, y: { grid, ticks: tick } },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+async function loadSample() {
+  const btn = document.getElementById('sampleBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Loading…';
+  const res = await fetch(`/workspace/${WS}/api/sample`, { method: 'POST' });
+  const data = await res.json();
+  if (data.success) {
+    showToast(`✓ Loaded ${data.rows_imported} sample rows`, 'success');
+    await loadAnalytics();
+  } else {
+    showToast('Failed to load sample data', 'error');
+  }
+  btn.disabled = false; btn.textContent = 'Load Sample Data';
+}
+
+loadAnalytics();
+</script>
+{% endblock %}

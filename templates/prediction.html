@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+{% block title %}Predictions — {{ workspace }} · CommerceIQ Lite{% endblock %}
+{% block topbar_title %}AI Predictions & Insights{% endblock %}
+{% block topbar_actions %}
+<a class="btn btn-outline" href="/workspace/{{ workspace }}/dashboard">← Dashboard</a>
+<a class="btn btn-gold" href="/workspace/{{ workspace }}/upload">⬆ Upload Data</a>
+{% endblock %}
+
+{% block head %}
+<style>
+/* ── Prediction-specific styles ── */
+.pred-hero {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;
+}
+.pred-revenue-card {
+  background: linear-gradient(135deg, #0f0f1a 0%, #1a1205 100%);
+  border: 1px solid rgba(212,168,67,0.25);
+  border-radius: 16px; padding: 2rem;
+  position: relative; overflow: hidden;
+}
+.pred-revenue-card::before {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at top right, rgba(212,168,67,0.1) 0%, transparent 60%);
+  pointer-events: none;
+}
+.pred-month-label {
+  font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.12em;
+  color: rgba(212,168,67,0.7); margin-bottom: 0.5rem;
+}
+.pred-revenue-value {
+  font-family: 'Playfair Display', serif;
+  font-size: 3rem; font-weight: 900; line-height: 1;
+  background: linear-gradient(135deg, #d4a843, #edc55a);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  margin-bottom: 0.75rem;
+}
+.pred-change-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 0.82rem; font-weight: 600; padding: 4px 12px;
+  border-radius: 20px; margin-bottom: 1rem;
+}
+.pred-change-pill.up { background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.25); }
+.pred-change-pill.down { background: rgba(244,63,94,0.15); color: #fb7185; border: 1px solid rgba(244,63,94,0.25); }
+.pred-change-pill.stable { background: rgba(107,114,128,0.15); color: #9ca3af; border: 1px solid rgba(107,114,128,0.2); }
+.pred-confidence {
+  font-size: 0.75rem; color: var(--muted); margin-top: 0.5rem;
+}
+.pred-confidence strong { color: var(--muted2); }
+
+.pred-chart-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px; padding: 1.5rem;
+  display: flex; flex-direction: column;
+}
+
+/* Insights */
+.insights-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem; }
+.insight-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px; padding: 1.2rem;
+  display: flex; gap: 12px; align-items: flex-start;
+  transition: border-color 0.2s;
+}
+.insight-card:hover { border-color: var(--border2); }
+.insight-card.success { border-left: 3px solid var(--green); }
+.insight-card.warning { border-left: 3px solid #f59e0b; }
+.insight-card.danger { border-left: 3px solid var(--rose); }
+.insight-card.info { border-left: 3px solid var(--blue); }
+.insight-icon { font-size: 1.4rem; flex-shrink: 0; margin-top: 1px; }
+.insight-title { font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; }
+.insight-body { font-size: 0.78rem; color: var(--muted2); line-height: 1.55; }
+
+/* Demand Table */
+.demand-item {
+  display: grid; grid-template-columns: 1fr auto auto;
+  align-items: center; gap: 1rem;
+  padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.demand-item:last-child { border-bottom: none; }
+.demand-name { font-size: 0.85rem; font-weight: 500; }
+.demand-qty { font-size: 0.8rem; color: var(--muted2); }
+
+/* Inventory Intelligence */
+.inv-section { margin-bottom: 1.25rem; }
+.inv-section-title {
+  font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--muted); margin-bottom: 0.75rem; font-weight: 600;
+  display: flex; align-items: center; gap: 6px;
+}
+.inv-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.inv-tag {
+  padding: 5px 12px; border-radius: 8px;
+  font-size: 0.78rem; font-weight: 500;
+}
+.inv-tag.star { background: rgba(212,168,67,0.12); color: var(--gold); border: 1px solid rgba(212,168,67,0.2); }
+.inv-tag.rising { background: rgba(16,185,129,0.1); color: #34d399; border: 1px solid rgba(16,185,129,0.2); }
+.inv-tag.slow { background: rgba(107,114,128,0.12); color: var(--muted2); border: 1px solid rgba(107,114,128,0.2); }
+.inv-tag.atrisk { background: rgba(244,63,94,0.1); color: #fb7185; border: 1px solid rgba(244,63,94,0.2); }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Empty state -->
+<div class="empty-state" id="emptyState" style="display:none">
+  <div class="empty-icon">🤖</div>
+  <div class="empty-title">No data to predict</div>
+  <div class="empty-desc">Upload your sales CSV or load sample data first. The ML engine needs at least 2 months of data for revenue predictions.</div>
+  <div class="empty-actions">
+    <a class="btn btn-gold" href="/workspace/{{ workspace }}/upload">⬆ Upload CSV</a>
+  </div>
+</div>
+
+<!-- Prediction Content -->
+<div id="predContent" style="display:none">
+
+  <!-- Section header -->
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:1.5rem;">
+    <div style="width:42px;height:42px;background:linear-gradient(135deg,var(--gold),var(--gold2));border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 0 20px rgba(212,168,67,0.3);">🤖</div>
+    <div>
+      <div style="font-family:'Playfair Display',serif;font-size:1.1rem;font-weight:700;">ML Prediction Engine</div>
+      <div style="font-size:0.78rem;color:var(--muted);">Linear Regression · Scikit-learn · Trained on your workspace data</div>
+    </div>
+  </div>
+
+  <!-- Revenue prediction hero -->
+  <div class="pred-hero">
+    <div class="pred-revenue-card">
+      <div class="pred-month-label" id="nextMonthLabel">Next Month Forecast</div>
+      <div class="pred-revenue-value" id="predRevValue">—</div>
+      <div id="predChangePill"></div>
+      <div class="pred-confidence" id="predConfidence"></div>
+    </div>
+    <div class="pred-chart-card">
+      <div style="font-size:0.8rem;font-weight:600;margin-bottom:1rem;color:var(--muted2);">📉 Revenue History + Forecast</div>
+      <div style="flex:1;position:relative;min-height:160px;"><canvas id="forecastChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Demand predictions -->
+  <div class="charts-2" style="margin-bottom:1.25rem">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">📦 Product Demand Forecast</span>
+        <span class="card-badge">Next Month</span>
+      </div>
+      <div class="card-body" id="demandList"></div>
+    </div>
+
+    <!-- Inventory intelligence -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🏪 Inventory Intelligence</span>
+        <span class="card-badge">SKU Classification</span>
+      </div>
+      <div class="card-body" id="inventorySection"></div>
+    </div>
+  </div>
+
+  <!-- AI Insights -->
+  <div class="card" style="margin-bottom:1.25rem">
+    <div class="card-header">
+      <span class="card-title">💡 AI Business Insights</span>
+      <span class="card-badge">Auto-generated</span>
+    </div>
+    <div class="card-body">
+      <div class="insights-grid" id="insightsGrid"></div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const WS = '{{ workspace }}';
+
+async function loadPrediction() {
+  const res = await fetch(`/workspace/${WS}/api/prediction`);
+  const data = await res.json();
+
+  if (data.empty || data.error) {
+    document.getElementById('emptyState').style.display = 'flex';
+    return;
+  }
+
+  document.getElementById('predContent').style.display = '';
+
+  renderRevenuePred(data.revenue_prediction);
+  renderDemand(data.demand_prediction);
+  renderInventory(data.inventory);
+  renderInsights(data.insights);
+}
+
+function fmt(v) {
+  if (!v && v !== 0) return '—';
+  if (v >= 1e6) return `₹${(v/1e6).toFixed(2)}M`;
+  if (v >= 1e3) return `₹${(v/1e3).toFixed(1)}K`;
+  return `₹${v.toFixed(0)}`;
+}
+
+function renderRevenuePred(r) {
+  if (!r || r.error) return;
+  document.getElementById('predRevValue').textContent = fmt(r.predicted_revenue);
+  document.getElementById('nextMonthLabel').textContent = `Forecast for ${r.next_month || 'Next Month'}`;
+
+  const pill = document.getElementById('predChangePill');
+  const pct = r.change_pct || 0;
+  const cls = r.trend === 'up' ? 'up' : r.trend === 'down' ? 'down' : 'stable';
+  const arrow = r.trend === 'up' ? '↑' : r.trend === 'down' ? '↓' : '→';
+  pill.innerHTML = `<span class="pred-change-pill ${cls}">${arrow} ${Math.abs(pct)}% vs last month</span>`;
+
+  document.getElementById('predConfidence').innerHTML =
+    `Confidence: <strong>${r.confidence || 'medium'}</strong> · Based on ${r.months_used || '?'} months of data`;
+
+  // Forecast chart
+  const history = r.monthly_history || [];
+  const labels = [...history.map(h => h.month), r.next_month];
+  const histValues = history.map(h => h.revenue);
+  const forecastPoint = [...Array(history.length).fill(null), r.predicted_revenue];
+
+  mkChart('forecastChart', {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Historical', data: histValues,
+          borderColor: '#d4a843', backgroundColor: 'rgba(212,168,67,0.08)',
+          borderWidth: 2, fill: true, tension: 0.4,
+          pointBackgroundColor: '#d4a843', pointRadius: 3,
+        },
+        {
+          label: 'Forecast', data: forecastPoint,
+          borderColor: '#14b8a6', backgroundColor: 'rgba(20,184,166,0.15)',
+          borderWidth: 2.5, borderDash: [6, 3], fill: false,
+          pointBackgroundColor: '#14b8a6', pointRadius: 7, pointStyle: 'star',
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7080', font: { size: 10 } } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#6b7080', font: { size: 10 }, callback: v => '₹'+(v>=1000?`${(v/1000).toFixed(0)}K`:v) } }
+      },
+      plugins: { legend: { labels: { color: '#9ca3af', boxWidth: 10, font: { size: 10 } } } }
+    }
+  });
+}
+
+function renderDemand(items) {
+  if (!items || items.length === 0) {
+    document.getElementById('demandList').innerHTML = '<p style="color:var(--muted);font-size:0.875rem">Insufficient data for demand analysis.</p>';
+    return;
+  }
+  document.getElementById('demandList').innerHTML = items.map(p => {
+    const trendCls = p.trend === 'up' ? 'badge-up' : p.trend === 'down' ? 'badge-down' : 'badge-stable';
+    const trendLbl = p.trend === 'up' ? `↑ +${p.change_pct}%` : p.trend === 'down' ? `↓ ${p.change_pct}%` : '→ Stable';
+    return `<div class="demand-item">
+      <div class="demand-name">${p.product}</div>
+      <div class="demand-qty">${p.predicted_qty} units</div>
+      <span class="badge ${trendCls}">${trendLbl}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderInventory(inv) {
+  if (!inv) return;
+  const sections = [
+    { key: 'stars', icon: '⭐', label: 'Star Products', cls: 'star' },
+    { key: 'rising', icon: '🚀', label: 'Rising Products', cls: 'rising' },
+    { key: 'slow', icon: '🐌', label: 'Slow Movers', cls: 'slow' },
+    { key: 'atrisk', icon: '⚠️', label: 'At-Risk SKUs', cls: 'atrisk' },
+  ];
+  let html = '';
+  for (const s of sections) {
+    const items = inv[s.key] || [];
+    if (items.length === 0) continue;
+    html += `<div class="inv-section">
+      <div class="inv-section-title">${s.icon} ${s.label}</div>
+      <div class="inv-tags">${items.map(p => `<span class="inv-tag ${s.cls}">${p.product}</span>`).join('')}</div>
+    </div>`;
+  }
+  document.getElementById('inventorySection').innerHTML = html || '<p style="color:var(--muted);font-size:0.875rem">Not enough data to classify products.</p>';
+}
+
+function renderInsights(insights) {
+  if (!insights || insights.length === 0) {
+    document.getElementById('insightsGrid').innerHTML = '<p style="color:var(--muted);font-size:0.875rem;grid-column:span 2">No insights generated yet. Upload more data for pattern detection.</p>';
+    return;
+  }
+  document.getElementById('insightsGrid').innerHTML = insights.map(i =>
+    `<div class="insight-card ${i.severity}">
+      <div class="insight-icon">${i.icon}</div>
+      <div>
+        <div class="insight-title">${i.title}</div>
+        <div class="insight-body">${i.body}</div>
+      </div>
+    </div>`
+  ).join('');
+}
+
+loadPrediction();
+</script>
+{% endblock %}

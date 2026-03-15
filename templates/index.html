@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CommerceIQ Lite — AI Sales Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Epilogue:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --ink: #0a0a0f;
+  --ink2: #1a1a24;
+  --paper: #f5f0e8;
+  --cream: #ede8dc;
+  --gold: #c9952a;
+  --gold2: #e8b84b;
+  --teal: #0d9488;
+  --red: #dc2626;
+  --muted: #6b6560;
+  --border: rgba(10,10,15,0.12);
+}
+
+html, body { height: 100%; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Epilogue', sans-serif;
+  overflow-x: hidden;
+}
+
+/* Noise texture overlay */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  opacity: 0.4;
+}
+
+/* ─ HEADER ─ */
+header {
+  position: relative; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 1.5rem 3rem;
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  display: flex; align-items: center; gap: 10px;
+  font-family: 'Playfair Display', serif;
+  font-size: 1.25rem; font-weight: 900;
+  text-decoration: none; color: var(--ink);
+}
+.brand-mark {
+  width: 34px; height: 34px; border-radius: 8px;
+  background: var(--ink);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+}
+.brand span { color: var(--gold); }
+.header-tag {
+  font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--muted); font-family: 'Epilogue', sans-serif; font-weight: 500;
+}
+
+/* ─ HERO ─ */
+.hero {
+  position: relative; z-index: 1;
+  display: grid; grid-template-columns: 1fr 1fr;
+  min-height: calc(100vh - 73px);
+}
+
+.hero-left {
+  padding: 5rem 3rem 4rem;
+  display: flex; flex-direction: column; justify-content: center;
+  border-right: 1px solid var(--border);
+}
+
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--teal); font-weight: 600; margin-bottom: 1.75rem;
+}
+.eyebrow::before {
+  content: ''; display: block; width: 28px; height: 1px; background: var(--teal);
+}
+
+h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(3rem, 5vw, 4.5rem);
+  font-weight: 900; line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin-bottom: 1.75rem;
+}
+h1 em {
+  font-style: italic; color: var(--gold);
+  font-weight: 700;
+}
+
+.hero-desc {
+  font-size: 1.05rem; color: var(--muted);
+  line-height: 1.75; max-width: 440px;
+  font-weight: 300; margin-bottom: 3rem;
+}
+
+/* WORKSPACE FORM */
+.ws-form-wrap {
+  background: var(--ink);
+  border-radius: 16px;
+  padding: 2rem;
+  max-width: 420px;
+}
+.ws-form-label {
+  font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase;
+  color: rgba(255,255,255,0.4); margin-bottom: 1rem;
+}
+.ws-input-row {
+  display: flex; gap: 10px; margin-bottom: 0.75rem;
+}
+.ws-prefix {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: rgba(255,255,255,0.35);
+  font-size: 0.8rem; white-space: nowrap;
+  display: flex; align-items: center;
+}
+.ws-input {
+  flex: 1;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: #fff;
+  font-family: 'Epilogue', sans-serif;
+  font-size: 0.95rem; outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.ws-input:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(201,149,42,0.2);
+}
+.ws-input::placeholder { color: rgba(255,255,255,0.25); }
+.ws-hint { font-size: 0.72rem; color: rgba(255,255,255,0.3); margin-bottom: 1.25rem; }
+.ws-error {
+  font-size: 0.8rem; color: #fca5a5;
+  background: rgba(220,38,38,0.1);
+  border: 1px solid rgba(220,38,38,0.2);
+  border-radius: 8px; padding: 8px 12px;
+  margin-bottom: 1rem; display: none;
+}
+.ws-error.show { display: block; }
+.btn-launch {
+  width: 100%; padding: 13px;
+  background: linear-gradient(135deg, var(--gold) 0%, var(--gold2) 100%);
+  border: none; border-radius: 10px;
+  color: var(--ink); font-family: 'Epilogue', sans-serif;
+  font-size: 0.9rem; font-weight: 600;
+  cursor: pointer; letter-spacing: 0.02em;
+  transition: all 0.2s;
+  box-shadow: 0 4px 20px rgba(201,149,42,0.35);
+}
+.btn-launch:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(201,149,42,0.45); }
+.btn-launch:active { transform: none; }
+.btn-launch:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+/* ─ HERO RIGHT (features grid) ─ */
+.hero-right {
+  background: var(--cream);
+  padding: 4rem 3rem;
+  display: flex; flex-direction: column; justify-content: center;
+  position: relative; overflow: hidden;
+}
+.hero-right::before {
+  content: 'IQ';
+  position: absolute; right: -2rem; top: 50%;
+  transform: translateY(-50%);
+  font-family: 'Playfair Display', serif;
+  font-size: 18rem; font-weight: 900; color: rgba(10,10,15,0.04);
+  line-height: 1; pointer-events: none; user-select: none;
+}
+
+.features-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.5rem; font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+.features-sub { font-size: 0.875rem; color: var(--muted); margin-bottom: 2rem; }
+
+.features-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+.feat-card {
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.25rem;
+  transition: transform 0.2s, box-shadow 0.2s;
+  animation: fadeUp 0.6s ease both;
+}
+.feat-card:hover { transform: translateY(-3px); box-shadow: 0 8px 30px rgba(10,10,15,0.08); }
+.feat-card:nth-child(1) { animation-delay: 0.1s; }
+.feat-card:nth-child(2) { animation-delay: 0.15s; }
+.feat-card:nth-child(3) { animation-delay: 0.2s; }
+.feat-card:nth-child(4) { animation-delay: 0.25s; }
+.feat-card:nth-child(5) { animation-delay: 0.3s; }
+.feat-card:nth-child(6) { animation-delay: 0.35s; }
+
+.feat-icon { font-size: 1.5rem; margin-bottom: 0.6rem; }
+.feat-name { font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; }
+.feat-desc { font-size: 0.75rem; color: var(--muted); line-height: 1.5; }
+
+/* STATS ROW */
+.stats-row {
+  display: flex; gap: 2rem;
+  padding: 1.5rem 3rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  position: relative; z-index: 1;
+}
+.stat { display: flex; flex-direction: column; gap: 2px; }
+.stat-num {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.6rem; font-weight: 900; color: var(--ink);
+}
+.stat-lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+
+/* spinner */
+.spinner {
+  display: inline-block; width: 14px; height: 14px;
+  border: 2px solid rgba(10,10,15,0.3);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  vertical-align: middle; margin-right: 6px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+{% if error %}
+.page-error-banner {
+  background: rgba(220,38,38,0.08); border-bottom: 1px solid rgba(220,38,38,0.2);
+  color: #991b1b; padding: 10px 3rem; font-size: 0.875rem;
+  position: relative; z-index: 10;
+}
+{% endif %}
+
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; }
+  .hero-right { display: none; }
+  .hero-left { padding: 3rem 1.5rem; }
+  header { padding: 1.2rem 1.5rem; }
+  .stats-row { padding: 1.2rem 1.5rem; flex-wrap: wrap; gap: 1.5rem; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="brand" href="/">
+    <div class="brand-mark">📊</div>
+    Commerce<span>IQ</span> Lite
+  </a>
+  <span class="header-tag">AI Sales Intelligence Platform</span>
+</header>
+
+{% if error %}
+<div class="page-error-banner">⚠ {{ error }}</div>
+{% endif %}
+
+<div class="stats-row">
+  <div class="stat"><span class="stat-num">ML</span><span class="stat-lbl">Powered Predictions</span></div>
+  <div class="stat"><span class="stat-num">5+</span><span class="stat-lbl">Chart Types</span></div>
+  <div class="stat"><span class="stat-num">AI</span><span class="stat-lbl">Business Insights</span></div>
+  <div class="stat"><span class="stat-num">∞</span><span class="stat-lbl">Workspaces</span></div>
+</div>
+
+<section class="hero">
+  <!-- LEFT: form -->
+  <div class="hero-left" style="animation: fadeUp 0.7s ease both">
+    <div class="eyebrow">E-Commerce Intelligence</div>
+    <h1>Turn your sales<br>data into <em>profit</em><br>decisions.</h1>
+    <p class="hero-desc">Upload your CSV, instantly see revenue trends, top products, regional performance — then let our ML engine predict what's coming next.</p>
+
+    <div class="ws-form-wrap">
+      <div class="ws-form-label">Create or enter your workspace</div>
+      <div class="ws-input-row">
+        <div class="ws-prefix">/workspace/</div>
+        <input class="ws-input" type="text" id="wsInput" placeholder="YourStoreName" maxlength="31" autocomplete="off" spellcheck="false">
+      </div>
+      <p class="ws-hint">2–31 chars · letters, numbers, hyphens, underscores</p>
+      <div class="ws-error" id="wsError"></div>
+      <button class="btn-launch" id="launchBtn" onclick="launchWorkspace()">
+        Launch Workspace →
+      </button>
+    </div>
+  </div>
+
+  <!-- RIGHT: features -->
+  <div class="hero-right">
+    <div class="features-title">Everything you need</div>
+    <p class="features-sub">From raw CSV to boardroom-ready insights in seconds.</p>
+    <div class="features-grid">
+      <div class="feat-card">
+        <div class="feat-icon">📈</div>
+        <div class="feat-name">Revenue Analytics</div>
+        <div class="feat-desc">Track total revenue, AOV, and monthly trends with beautiful charts.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">🤖</div>
+        <div class="feat-name">ML Predictions</div>
+        <div class="feat-desc">Linear regression forecasts next-month revenue and product demand.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">💡</div>
+        <div class="feat-name">AI Insights</div>
+        <div class="feat-desc">Automatic pattern detection — growth, decline, concentration risks.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">🗺</div>
+        <div class="feat-name">Regional Sales</div>
+        <div class="feat-desc">See which cities and regions are driving your growth.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">📦</div>
+        <div class="feat-name">Inventory Intel</div>
+        <div class="feat-desc">Identify star SKUs, rising products, and slow-movers instantly.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">🔒</div>
+        <div class="feat-name">Private Workspaces</div>
+        <div class="feat-desc">No login required. Your workspace name is your key.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const input = document.getElementById('wsInput');
+  const btn = document.getElementById('launchBtn');
+  const err = document.getElementById('wsError');
+
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') launchWorkspace(); });
+  input.addEventListener('input', () => err.classList.remove('show'));
+
+  async function launchWorkspace() {
+    const name = input.value.trim();
+    if (!name) { showError('Please enter a workspace name.'); return; }
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{1,30}$/.test(name)) {
+      showError('2–31 chars, must start with a letter or number, only A–Z 0–9 _ -');
+      return;
+    }
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Launching…';
+    try {
+      const res = await fetch('/api/workspace', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      const data = await res.json();
+      if (data.error) { showError(data.error); resetBtn(); return; }
+      window.location.href = data.redirect;
+    } catch (e) {
+      showError('Network error. Please try again.');
+      resetBtn();
+    }
+  }
+
+  function showError(msg) { err.textContent = '⚠ ' + msg; err.classList.add('show'); }
+  function resetBtn() { btn.disabled = false; btn.innerHTML = 'Launch Workspace →'; }
+</script>
+</body>
+</html>

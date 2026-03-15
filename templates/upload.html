@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Upload Data — {{ workspace }} · CommerceIQ Lite{% endblock %}
+{% block topbar_title %}Upload Sales Data{% endblock %}
+{% block topbar_actions %}
+<a class="btn btn-outline" href="/workspace/{{ workspace }}/dashboard">← Dashboard</a>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 680px; margin: 0 auto;">
+
+  <!-- Upload Card -->
+  <div class="card" style="margin-bottom: 1.25rem;">
+    <div class="card-header">
+      <span class="card-title">📄 Upload CSV File</span>
+    </div>
+    <div class="card-body">
+      <!-- Required columns info -->
+      <div style="background:rgba(212,168,67,0.07);border:1px solid rgba(212,168,67,0.2);border-radius:12px;padding:1rem;margin-bottom:1.25rem;">
+        <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--gold);margin-bottom:0.6rem;font-weight:600;">Required Columns</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          {% for col in ['Order_ID','Product_Name','Category','Quantity','Price','Customer_ID','Location','Date'] %}
+          <span style="background:rgba(212,168,67,0.12);border:1px solid rgba(212,168,67,0.2);color:var(--gold2);padding:3px 10px;border-radius:6px;font-size:0.72rem;font-family:'Epilogue',sans-serif;font-weight:500;">{{ col }}</span>
+          {% endfor %}
+        </div>
+        <p style="font-size:0.75rem;color:var(--muted);margin-top:0.75rem;line-height:1.5;">Revenue is auto-calculated as <code style="background:rgba(255,255,255,0.08);padding:1px 5px;border-radius:4px;">Quantity × Price</code>. Column names are case-insensitive. Date can be any standard format.</p>
+      </div>
+
+      <!-- Drop zone -->
+      <div id="dropZone"
+           style="border:2px dashed var(--border2);border-radius:14px;padding:3rem 2rem;text-align:center;cursor:pointer;transition:all 0.2s;margin-bottom:1rem;"
+           onclick="document.getElementById('fileInput').click()"
+           ondragover="event.preventDefault();this.style.borderColor='var(--gold)';this.style.background='rgba(212,168,67,0.05)'"
+           ondragleave="this.style.borderColor='';this.style.background=''"
+           ondrop="handleDrop(event)">
+        <div style="font-size:2.5rem;margin-bottom:0.75rem;">📂</div>
+        <div style="font-size:0.95rem;color:var(--muted2);" id="dropLabel">Click or drag & drop your CSV file</div>
+        <div style="font-size:0.75rem;color:var(--muted);margin-top:0.3rem;">Max 20MB · CSV only</div>
+      </div>
+      <input type="file" id="fileInput" accept=".csv" style="display:none" onchange="handleFile(this.files[0])">
+
+      <div id="uploadError" style="display:none;background:rgba(244,63,94,0.1);border:1px solid rgba(244,63,94,0.25);border-radius:9px;padding:9px 14px;color:#fda4af;font-size:0.82rem;margin-bottom:1rem;"></div>
+      <div id="uploadProgress" style="display:none;background:rgba(20,184,166,0.1);border:1px solid rgba(20,184,166,0.2);border-radius:9px;padding:9px 14px;color:var(--teal);font-size:0.82rem;margin-bottom:1rem;">
+        <span class="spinner"></span> Uploading and processing…
+      </div>
+
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-outline" style="flex:1" onclick="clearFile()">Clear</button>
+        <button class="btn btn-gold" style="flex:1" id="uploadBtn" onclick="uploadFile()" disabled>Upload & Import</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Or load sample -->
+  <div class="card" style="margin-bottom:1.25rem;">
+    <div class="card-header">
+      <span class="card-title">🧪 Or Try Sample Data</span>
+    </div>
+    <div class="card-body">
+      <p style="font-size:0.875rem;color:var(--muted);margin-bottom:1.25rem;line-height:1.6;">
+        Don't have a CSV handy? Load 600 rows of realistic sample e-commerce data covering 16 products, 10 cities, and 12 months.
+      </p>
+      <button class="btn btn-teal" id="sampleBtn" onclick="loadSample()">Load Sample Dataset (600 rows)</button>
+    </div>
+  </div>
+
+  <!-- CSV format reference -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">📋 CSV Format Reference</span>
+    </div>
+    <div class="card-body">
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Order_ID</th><th>Product_Name</th><th>Category</th>
+              <th>Quantity</th><th>Price</th><th>Customer_ID</th>
+              <th>Location</th><th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="color:var(--gold)">ORD1001</td>
+              <td>Wireless Earbuds</td><td>Electronics</td>
+              <td>2</td><td>1999</td><td>CUST101</td>
+              <td>Mumbai</td><td>2024-03-15</td>
+            </tr>
+            <tr>
+              <td style="color:var(--gold)">ORD1002</td>
+              <td>Yoga Mat</td><td>Sports</td>
+              <td>1</td><td>799</td><td>CUST102</td>
+              <td>Delhi</td><td>2024-03-18</td>
+            </tr>
+            <tr>
+              <td style="color:var(--gold)">ORD1003</td>
+              <td>Air Fryer 4L</td><td>Kitchen</td>
+              <td>1</td><td>4999</td><td>CUST103</td>
+              <td>Bangalore</td><td>2024-04-02</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const WS = '{{ workspace }}';
+let selectedFile = null;
+
+function handleDrop(e) {
+  e.preventDefault();
+  const dz = document.getElementById('dropZone');
+  dz.style.borderColor = ''; dz.style.background = '';
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+}
+
+function handleFile(f) {
+  if (!f) return;
+  if (!f.name.toLowerCase().endsWith('.csv')) {
+    showErr('Only .csv files are accepted.'); return;
+  }
+  selectedFile = f;
+  document.getElementById('dropLabel').textContent = `✓ ${f.name} · ${(f.size/1024).toFixed(1)} KB`;
+  document.getElementById('uploadBtn').disabled = false;
+  hideErr();
+}
+
+function clearFile() {
+  selectedFile = null;
+  document.getElementById('fileInput').value = '';
+  document.getElementById('dropLabel').textContent = 'Click or drag & drop your CSV file';
+  document.getElementById('uploadBtn').disabled = true;
+  hideErr();
+}
+
+async function uploadFile() {
+  if (!selectedFile) return;
+  const btn = document.getElementById('uploadBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Uploading…';
+  document.getElementById('uploadProgress').style.display = 'block';
+  hideErr();
+
+  const form = new FormData();
+  form.append('file', selectedFile);
+  try {
+    const res = await fetch(`/workspace/${WS}/api/upload`, { method: 'POST', body: form });
+    const data = await res.json();
+    if (data.error) { showErr(data.error); }
+    else {
+      showToast(`✓ Imported ${data.rows_imported} rows successfully!`, 'success');
+      setTimeout(() => window.location.href = `/workspace/${WS}/dashboard`, 1200);
+    }
+  } catch(e) {
+    showErr('Network error. Please try again.');
+  }
+  btn.disabled = false; btn.innerHTML = 'Upload & Import';
+  document.getElementById('uploadProgress').style.display = 'none';
+}
+
+async function loadSample() {
+  const btn = document.getElementById('sampleBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Loading…';
+  const res = await fetch(`/workspace/${WS}/api/sample`, { method: 'POST' });
+  const data = await res.json();
+  if (data.success) {
+    showToast(`✓ Loaded ${data.rows_imported} sample rows`, 'success');
+    setTimeout(() => window.location.href = `/workspace/${WS}/dashboard`, 1200);
+  } else {
+    showToast('Failed', 'error');
+  }
+  btn.disabled = false; btn.textContent = 'Load Sample Dataset (600 rows)';
+}
+
+function showErr(msg) { const e = document.getElementById('uploadError'); e.textContent = '⚠ '+msg; e.style.display='block'; }
+function hideErr() { document.getElementById('uploadError').style.display='none'; }
+</script>
+{% endblock %}
